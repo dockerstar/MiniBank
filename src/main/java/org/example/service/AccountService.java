@@ -19,11 +19,12 @@ public class AccountService {
 
     AccountService(UserService userService, AccountProperties accountProperties) {
         this.userService = userService;
-        this.accountProperties=accountProperties;
+        this.accountProperties = accountProperties;
     }
+
     public Account createAccountToUser(Integer userId) {
         User user = userService.findById(userId);
-        if (!(user==null)) {
+        if (!(user == null)) {
             Account account = new Account(count, user.getId(), accountProperties.getAmount());
             accountMap.put(count, account);
             List<Account> accountList = user.getAccountList();
@@ -38,50 +39,79 @@ public class AccountService {
     }
 
     public void transferBetweenAccount(Integer idSource, Integer idTarget, Double amount) {
-        Account accountSource = accountMap.get(idSource);
-        Account accountTarget = accountMap.get(idTarget);
-        if(!(accountSource.getMoneyAmount() == 0 && accountSource.getMoneyAmount() < amount)) {
-            if (accountSource.getUserId() != accountTarget.getUserId() ){
-                Double amountTransferInComission = amount + (amount*accountProperties.getTransferCommission());
-                accountSource.setMoneyAmount((accountSource.getMoneyAmount() - amountTransferInComission));
-                accountMap.replace(idSource, accountSource);
+        if (accountMap.containsKey(idSource) && accountMap.containsKey(idTarget)) {
+            Account accountSource = accountMap.get(idSource);
+            Account accountTarget = accountMap.get(idTarget);
+            if (!(accountSource.getMoneyAmount() < amount)) {
+                if (accountSource.getUserId() != accountTarget.getUserId()) {
+                    Double amountTransferInComission = amount + (amount * accountProperties.getTransferCommission());
+                    accountSource.setMoneyAmount((accountSource.getMoneyAmount() - amountTransferInComission));
+                    accountTarget.setMoneyAmount(accountTarget.getMoneyAmount()+amount);
+                    accountMap.replace(idSource, accountSource);
+                    accountMap.replace(idTarget, accountTarget);
+                    System.out.println("Деньги переведены с счета %s на счет %s успешно в размере %s.\n Комиссия с перевода составила %s"
+                            .formatted(idSource, idTarget, amount, amount * accountProperties.getTransferCommission()));
+                } else {
+                    accountSource.setMoneyAmount(accountSource.getMoneyAmount() - amount);
+                    accountTarget.setMoneyAmount(accountTarget.getMoneyAmount()+amount);
+                    accountMap.replace(idSource, accountSource);
+                    accountMap.replace(idTarget, accountTarget);
+                    System.out.println("Деньги переведены с счета %s на счет %s успешно в размере %s.\n Комиссия между своими счетами не берется."
+                            .formatted(idSource, idTarget, amount));
+                }
             } else {
-                accountSource.setMoneyAmount(accountSource.getMoneyAmount() - amount);
-                accountMap.replace(idSource, accountSource);
+                System.out.println("На счету " + idSource + " недостаточно средств");
+                System.out.println("На счете: %s, а вы хотите перевести: %s".formatted(accountSource.getMoneyAmount(), amount));
             }
-
-        } else {
-            System.out.println("На балансе недостаточно средств");
         }
-        accountTarget.setMoneyAmount(accountTarget.getMoneyAmount() + amount);
-        accountMap.replace(idTarget, accountTarget);
-        System.out.println("accountSource: "+accountSource);
-        System.out.println("accountTarget: "+accountTarget);
     }
 
     public void withdrawalAmountToAccount(Integer accountId, Double amount) {
-        Account account = accountMap.get(accountId);
-        if (account.getMoneyAmount() < amount) {
-            System.out.println("Баланс меньше требуемой суммы");
+        if (accountMap.containsKey(accountId)) {
+            Account account = accountMap.get(accountId);
+            if (account.getMoneyAmount() < amount) {
+                System.out.println("Баланс меньше требуемой суммы");
+            } else {
+                account.setMoneyAmount(account.getMoneyAmount() - amount);
+                accountMap.replace(accountId, account);
+                System.out.println(account);
+            }
         } else {
-            account.setMoneyAmount(account.getMoneyAmount()-amount);
-            accountMap.replace(accountId, account);
+            System.out.println("Аккаунта с данным id нет");
+            System.out.println("Актуальные счета в базе:\n" + accountMap.values().toString());
         }
     }
 
     public void replenishmentAmountToAccount(Integer accountId, Double amount) {
-        Account account = accountMap.get(accountId);
-        account.setMoneyAmount(account.getMoneyAmount()+amount);
-        accountMap.replace(accountId, account);
-        System.out.println(account);
+        if (accountMap.containsKey(accountId)) {
+            Account account = accountMap.get(accountId);
+            account.setMoneyAmount(account.getMoneyAmount() + amount);
+            accountMap.replace(accountId, account);
+            System.out.println(account);
+        } else {
+            System.out.println("Аккаунта с данным id нет");
+            System.out.println("Актуальные счета в базе:\n" + accountMap.values().toString());
+        }
     }
 
     public void closeAccount(Integer accountId) {
-        Account account = accountMap.get(accountId);
-        User user = userService.findById(account.getUserId());
-        List<Account> accountList = user.getAccountList();
-        accountList.remove(account);
-        accountMap.remove(accountId);
-        System.out.println("Удален аккаунт "+ accountId+" у пользователя " + account.getUserId());
+        if (accountMap.containsKey(accountId)) {
+            Account account = accountMap.get(accountId);
+            User user = userService.findById(account.getUserId());
+            List<Account> accountList = user.getAccountList();
+            Double amountDeleteAccount = account.getMoneyAmount();
+            accountList.remove(account);
+            accountMap.remove(accountId);
+            if (!accountList.isEmpty()) {
+                accountList.getFirst().setMoneyAmount(accountList.getFirst().getMoneyAmount() + amountDeleteAccount);
+                System.out.println("Удален аккаунт " + accountId + " у пользователя " + account.getUserId());
+                System.out.println("Остаток средств с " + accountId + " в размере " + amountDeleteAccount + " переведен на счет " + accountList.getFirst().getId());
+            } else {
+                System.out.println("Удален аккаунт " + accountId + " у пользователя " + account.getUserId());
+            }
+        } else {
+            System.out.println("Аккаунта с данным id нет");
+            System.out.println("Актуальные счета в базе:\n" + accountMap.values().toString());
+        }
     }
 }

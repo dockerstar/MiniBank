@@ -25,14 +25,12 @@ public class UserService {
     }
 
     public User findById(Integer userId) {
-        try {
-            if(userMap.containsKey(userId)) {
-                return userMap.get(userId);
-            }
-        } catch (NullPointerException e) {
-            System.out.println("Нет такого юзера " + e);
+        if (userMap.containsKey(userId)) {
+            return userMap.get(userId);
+        } else {
+            System.out.println("Нет такого юзера ");
+            return null;
         }
-        return null;
     }
 
     public void findAll() {
